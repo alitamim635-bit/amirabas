@@ -12,12 +12,12 @@ android {
         applicationId = "tamimi.vpn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.7.0"
+        versionCode = 12
+        versionName = "0.8.0"
         manifestPlaceholders["appLabel"] = "Setayesh"
         ndk {
-            // arm64 only: smaller APK (almost all phones from the last years are arm64)
-            abiFilters += listOf("arm64-v8a")
+            // 64-bit and 32-bit ARM phones
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
     }
 

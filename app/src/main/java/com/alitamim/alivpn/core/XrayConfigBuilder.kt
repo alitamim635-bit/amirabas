@@ -101,7 +101,9 @@ object XrayConfigBuilder {
         val network = p["type"]?.takeIf { it.isNotEmpty() } ?: "tcp"
         val security = p["security"]?.takeIf { it.isNotEmpty() } ?: defaultSecurity
         val stream = JSONObject().put("network", network).put("security", security)
-        val sni = p["sni"] ?: p["host"] ?: s.host
+        val sni = p["sni"]?.takeIf { it.isNotEmpty() }
+            ?: p["host"]?.takeIf { it.isNotEmpty() }
+            ?: s.host
 
         when (security) {
             "tls" -> stream.put(
@@ -131,6 +133,22 @@ object XrayConfigBuilder {
             "grpc" -> stream.put(
                 "grpcSettings", JSONObject().put("serviceName", p["serviceName"] ?: p["path"] ?: "")
             )
+            "xhttp", "splithttp" -> {
+                val xhttp = JSONObject()
+                    .put("path", p["path"] ?: "/")
+                    .put("mode", p["mode"]?.takeIf { it.isNotEmpty() } ?: "auto")
+                p["host"]?.takeIf { it.isNotEmpty() }?.let { xhttp.put("host", it) }
+                // "extra" carries padding and the separate download settings as raw JSON.
+                p["extra"]?.let { raw ->
+                    runCatching { JSONObject(raw) }.getOrNull()?.let { xhttp.put("extra", it) }
+                }
+                stream.put("xhttpSettings", xhttp)
+            }
+            "httpupgrade" -> {
+                val upgrade = JSONObject().put("path", p["path"] ?: "/")
+                p["host"]?.takeIf { it.isNotEmpty() }?.let { upgrade.put("host", it) }
+                stream.put("httpupgradeSettings", upgrade)
+            }
         }
         return stream
     }

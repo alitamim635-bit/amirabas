@@ -7,10 +7,11 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Turns a subscription URL or a Telegram channel link into a few share links. */
+/** Turns a subscription URL or a Telegram channel link into share links, fastest first. */
 object SubscriptionFetcher {
-    // Kept small: manual configs are tried first, and only a few servers are tried per connect.
-    private const val LIMIT = 4
+    private const val TELEGRAM_LIMIT = 10
+    private const val TEST_LIMIT = 60
+    private const val KEEP_LIMIT = 30
     private val URL_PATTERN = Regex("https?://\\S+")
     private val LINK = Regex("(?i)(?:vless|vmess|trojan|ss)://[^\\s<>'\\u00A0]+")
 
@@ -19,8 +20,11 @@ object SubscriptionFetcher {
         if (LINK.containsMatchIn(input)) return@withContext input
         val urls = URL_PATTERN.findAll(input).map { it.value.trimEnd('.', ',') }.toList()
         if (urls.isEmpty()) return@withContext input
-        urls.flatMap { url -> runCatching { fetch(url) }.getOrDefault(emptyList()) }
-            .joinToString("\n")
+        val links = urls.flatMap { url -> runCatching { fetch(url) }.getOrDefault(emptyList()) }
+        val servers = links.mapNotNull { VlessParser.parse(it) }.distinctBy { it.key }
+        val alive = ServerTester.rank(servers, maxServers = TEST_LIMIT).map { it.first }
+        // If no server answers the TCP test, keep them anyway so the user can still try them.
+        alive.ifEmpty { servers }.take(KEEP_LIMIT).joinToString("\n") { it.raw }
     }
 
     private fun fetch(url: String): List<String> {
@@ -33,6 +37,8 @@ object SubscriptionFetcher {
         val c = URL(address).openConnection() as HttpURLConnection
         c.connectTimeout = 8000
         c.readTimeout = 10000
+        // Many subscription panels return the config list only to known VPN clients.
+        if (!telegram) c.setRequestProperty("User-Agent", "v2rayNG/1.10")
         val body = try {
             c.inputStream.bufferedReader().use { it.readText() }
         } finally {
@@ -45,6 +51,6 @@ object SubscriptionFetcher {
         }
         val links = LINK.findAll(text).map { it.value }.filter { VlessParser.parse(it) != null }.toList()
         // A channel page lists the newest posts last.
-        return if (telegram) links.takeLast(LIMIT) else links.take(LIMIT)
+        return if (telegram) links.takeLast(TELEGRAM_LIMIT) else links
     }
 }

@@ -118,10 +118,10 @@ object ConfigRepository {
         }
     }
 
-    /** Supported Xray transports: tcp / ws / grpc with none / tls / reality. */
+    /** Supported Xray transports: tcp / ws / grpc / xhttp / httpupgrade with none / tls / reality. */
     private fun transportOk(p: Map<String, String>, defaultSecurity: String): Boolean {
         val network = p["type"]?.takeIf { it.isNotEmpty() } ?: "tcp"
-        if (network !in setOf("tcp", "ws", "grpc")) return false
+        if (network !in setOf("tcp", "ws", "grpc", "xhttp", "splithttp", "httpupgrade")) return false
         if (network == "tcp" && p["headerType"] == "http") return false
         val security = p["security"]?.takeIf { it.isNotEmpty() } ?: defaultSecurity
         if (security !in setOf("none", "tls", "reality")) return false
